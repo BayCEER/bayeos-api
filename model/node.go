@@ -41,6 +41,18 @@ type NodePrivilege struct {
 	Permission     uint8    `db:"permission" json:"permission"`
 }
 
+type NodePrivilegeView struct {
+	ID                 int32  `db:"id" json:"id"`
+	NodeID             int32  `db:"node_id" json:"node_id"`
+	NodePath           string `db:"node_path" json:"node_path"`
+	GrantorID          int32  `db:"grantor_id" json:"grantor_id"`
+	GrantorDisplayName string `db:"grantor_display_name" json:"grantor_display_name"`
+	GranteeID          int32  `db:"grantee_id" json:"grantee_id"`
+	GranteeDisplayName string `db:"grantee_display_name" json:"grantee_display_name"`
+	GranteeIsGroup     bool   `db:"grantee_is_group" json:"grantee_is_group"`
+	Permission         uint8  `db:"permission" json:"permission"`
+}
+
 type NodeToken struct {
 	ID          int32     `db:"id" json:"id"`
 	NodeID      int32     `db:"node_id" json:"node_id"`
