@@ -94,6 +94,7 @@ func NewMainHandler(c *Config) {
 	sec.DELETE("/users/:id/image", m.IdFromPath("id", "UserID"), m.UserPermissionCheck(), h.DeleteUserImage)
 
 	sec.GET("/users/:id/privileges", m.IdFromPath("id", "UserID"), m.UserPermissionCheck(), h.GetUserPrivileges)
+	sec.GET("/users/:id/privileges/view", m.IdFromPath("id", "UserID"), m.UserPermissionCheck(), h.GetUserPrivilegesView)
 
 	sec.POST("/users", m.AuthSuper(), h.CreateUser)
 

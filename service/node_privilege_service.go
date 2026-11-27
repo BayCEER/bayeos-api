@@ -14,6 +14,7 @@ type NodePrivService interface {
 	DeleteNodePriv(ctx context.Context, id int32) error
 	UpdateNodePriv(ctx context.Context, id int32, permission uint8) error
 	GetNodePrivsByUserID(ctx context.Context, id int32) ([]model.NodePrivilege, error)
+	GetNodePrivsViewByUserID(ctx context.Context, id int32) ([]model.NodePrivilegeView, error)
 }
 
 type nodePrivService struct {
@@ -76,6 +77,18 @@ func (s *nodePrivService) GetNodePrivsByUserID(ctx context.Context, id int32) (n
 	n, err = s.sqlRepo.FindNodePrivsByUserID(ctx, id)
 	if err != nil {
 		return n, fmt.Errorf("node privileges for user %d not found: %w", id, err)
+	}
+	return n, nil
+}
+
+func (s *nodePrivService) GetNodePrivsViewByUserID(ctx context.Context, id int32) (n []model.NodePrivilegeView, err error) {
+	ctx, span := withServiceSpan(ctx, "node_priv.view_by_user")
+	defer func() { endServiceSpan(span, err) }()
+	setUserID(span, id)
+
+	n, err = s.sqlRepo.FindNodePrivsViewByUserID(ctx, id)
+	if err != nil {
+		return n, fmt.Errorf("node privileges views for user %d not found: %w", id, err)
 	}
 	return n, nil
 }

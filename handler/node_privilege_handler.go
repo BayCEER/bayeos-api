@@ -126,3 +126,17 @@ func (h *Handler) GetUserPrivileges(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, privs)
 }
+
+func (h *Handler) GetUserPrivilegesView(c *gin.Context) {
+	id, err := strings.ParseStringToInt32(c.Param("id"))
+	if err != nil {
+		mw.AbortWithBadRequestError(c, "Invalid id parameter")
+		return
+	}
+	privs, err := h.NodePrivService.GetNodePrivsViewByUserID(c.Request.Context(), id)
+	if err != nil {
+		mw.AbortWithInternalError(c, fmt.Sprintf("Failed to get user privileges view: %v", err))
+		return
+	}
+	c.JSON(http.StatusOK, privs)
+}
