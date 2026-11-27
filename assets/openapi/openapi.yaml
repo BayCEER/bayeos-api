@@ -57,6 +57,9 @@ paths:
   /users/{id}/privileges:
     description: Get all privileges of a user on nodes
     $ref: paths/users_{id}_privileges.yaml
+  /users/{id}/privileges/view:
+    description: Get display view of all privileges of a user on nodes
+    $ref: paths/users_{id}_privileges_view.yaml
 
   /usergroups:
     $ref: paths/usergroups.yaml

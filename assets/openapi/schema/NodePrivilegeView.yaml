@@ -1,0 +1,49 @@
+type: object
+description: Read-only node privilege enriched for display purposes.
+properties:
+  id:
+    readOnly: true
+    type: integer
+    format: int32
+  node_id:
+    readOnly: true
+    type: integer
+    format: int32
+  node_path:
+    readOnly: true
+    type: string
+    description: Full path of the privileged node
+  grantor_id:
+    readOnly: true
+    type: integer
+    format: int32
+  grantor_display_name:
+    readOnly: true
+    type: string
+  grantee_id:
+    readOnly: true
+    type: integer
+    format: int32
+    description: ID of the grantee user or user group; use grantee_is_group to distinguish them
+  grantee_display_name:
+    readOnly: true
+    type: string
+  grantee_is_group:
+    readOnly: true
+    type: boolean
+  permission:
+    readOnly: true
+    type: integer
+    minimum: 1
+    maximum: 7
+
+example:
+  id: 12
+  node_id: 42
+  node_path: /Users/Marge Simpson/Temperature
+  grantor_id: 3
+  grantor_display_name: Homer Simpson
+  grantee_id: 7
+  grantee_display_name: Viewers
+  grantee_is_group: true
+  permission: 5

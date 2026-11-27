@@ -1,0 +1,27 @@
+parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: integer
+      format: int32
+get:
+  summary: Get display view of all node privileges of a user
+  description: Returns user privileges enriched with node path and grantor/grantee display names.
+  tags:
+    - Users
+  security:
+    - JWTAuth: []
+
+  responses:
+    "200":
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../schema/NodePrivilegeView.yaml
+
+    default:
+      $ref: ../components/GenericError.yaml#/GenericError
