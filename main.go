@@ -227,6 +227,7 @@ func main() {
 	})
 
 	chartService := service.NewChartService(sqlRepo)
+	favoriteService := service.NewFavoriteService(sqlRepo)
 
 	tracer := otel.Tracer(serviceName)
 	questRepo := repository.NewQuestRepo(questPool, tracer)
@@ -266,6 +267,7 @@ func main() {
 		IDTokenService:    idTokenService,
 		UserGroupService:  userGroupService,
 		ChartService:      chartService,
+		FavoriteService:   favoriteService,
 		TimeseriesService: timeseriesService,
 		NodeAccessFactory: service.NewNodeAccessFactory(sqlRepo),
 

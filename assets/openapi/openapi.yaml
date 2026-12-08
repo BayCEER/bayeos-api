@@ -76,6 +76,10 @@ paths:
     $ref: paths/charts.yaml
   /charts/{id}:
     $ref: paths/charts_{id}.yaml
+  /favorites:
+    $ref: paths/favorites.yaml
+  /favorites/{id}:
+    $ref: paths/favorites_{id}.yaml
 
   /nodes:
     $ref: paths/nodes.yaml

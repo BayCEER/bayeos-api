@@ -20,6 +20,7 @@ type Handler struct {
 	IDTokenService    service.IDTokenService
 	UserGroupService  service.UserGroupService
 	ChartService      service.ChartService
+	FavoriteService   service.FavoriteService
 	TimeseriesService service.TimeseriesService
 	NodeAccessFactory service.NodeAccessFactory
 }
@@ -38,6 +39,7 @@ type Config struct {
 	IDTokenService    service.IDTokenService
 	UserGroupService  service.UserGroupService
 	ChartService      service.ChartService
+	FavoriteService   service.FavoriteService
 	TimeseriesService service.TimeseriesService
 	NodeAccessFactory service.NodeAccessFactory
 
@@ -59,6 +61,7 @@ func NewMainHandler(c *Config) {
 		IDTokenService:    c.IDTokenService,
 		UserGroupService:  c.UserGroupService,
 		ChartService:      c.ChartService,
+		FavoriteService:   c.FavoriteService,
 		TimeseriesService: c.TimeseriesService,
 		NodeAccessFactory: c.NodeAccessFactory,
 	}
@@ -159,5 +162,10 @@ func NewMainHandler(c *Config) {
 	sec.GET("/charts/:id", h.GetChart)
 	sec.PATCH("/charts/:id", h.UpdateChart)
 	sec.DELETE("/charts/:id", h.DeleteChart)
+
+	// Favorite
+	sec.GET("/favorites", h.GetFavorites)
+	sec.POST("/favorites", h.CreateFavorite)
+	sec.DELETE("/favorites/:id", h.DeleteFavorite)
 
 }

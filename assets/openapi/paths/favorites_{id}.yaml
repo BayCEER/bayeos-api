@@ -1,0 +1,20 @@
+parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: integer
+      format: int32
+    description: node id
+
+delete:
+  tags:
+    - Favorites
+  summary: Delete a favorite of the authenticated user
+  security:
+    - JWTAuth: []
+  responses:
+    "200":
+      description: deleted
+    default:
+      $ref: ../components/GenericError.yaml#/GenericError

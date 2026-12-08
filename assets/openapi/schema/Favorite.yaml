@@ -1,0 +1,16 @@
+type: object
+properties:
+  id:
+    type: integer
+    format: int32
+    description: Node id
+  created_at:
+    readOnly: true
+    type: string
+    format: date-time
+  display_name:
+    type: string
+  node_path:
+    type: string
+  node_kind:
+    type: string

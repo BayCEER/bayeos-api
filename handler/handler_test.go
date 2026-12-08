@@ -101,6 +101,8 @@ func setup() {
 		NodeTokenService:  service.NewNodeTokenService(sqlRepo),
 		NodePrivService:   service.NewNodePrivService(sqlRepo),
 		UserGroupService:  service.NewUserGroupService(sqlRepo),
+		ChartService:      service.NewChartService(sqlRepo),
+		FavoriteService:   service.NewFavoriteService(sqlRepo),
 		IDTokenService:    IDTokenService,
 		NodeAccessFactory: service.NewNodeAccessFactory(sqlRepo),
 	})

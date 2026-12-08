@@ -1,0 +1,42 @@
+get:
+  tags:
+    - Favorites
+  summary: Get favorites of the authenticated user
+  description: Returns favorites scoped to the authenticated user. Node favorites are filtered by read permission.
+  security:
+    - JWTAuth: []
+  responses:
+    "200":
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../schema/Favorite.yaml
+    default:
+      $ref: ../components/GenericError.yaml#/GenericError
+
+post:
+  tags:
+    - Favorites
+  summary: Create a favorite for the authenticated user
+  security:
+    - JWTAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../schema/FavoriteCreate.yaml
+  responses:
+    "201":
+      description: Created
+      content:
+        application/json:
+          schema:
+            $ref: ../schema/Favorite.yaml
+    "409":
+      description: Favorite already exists
+    default:
+      $ref: ../components/GenericError.yaml#/GenericError
