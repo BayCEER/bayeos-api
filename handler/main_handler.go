@@ -92,7 +92,9 @@ func NewMainHandler(c *Config) {
 	sec.GET("/users", h.GetUsers)
 	sec.GET("/users/:id", m.IdFromPath("id", "UserID"), m.UserPermissionCheck(), h.GetUser)
 
-	sec.GET("/users/:id/image", m.IdFromPath("id", "UserID"), m.UserPermissionCheck(), h.GetUserImage)
+	// Images are public for all users, but only the user itself or a superuser can upload or delete an image.
+	sec.GET("/users/:id/image", m.IdFromPath("id", "UserID"), h.GetUserImage)
+
 	sec.POST("/users/:id/image", m.IdFromPath("id", "UserID"), m.UserPermissionCheck(), h.CreateUserImage)
 	sec.DELETE("/users/:id/image", m.IdFromPath("id", "UserID"), m.UserPermissionCheck(), h.DeleteUserImage)
 
