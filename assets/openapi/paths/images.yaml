@@ -1,0 +1,25 @@
+get:
+  summary: Get all images
+  tags:
+    - Images
+  description: >
+    Returns every user image and user group image as base64-encoded data.
+    Available to any authenticated user. Users and groups without an image
+    are absent from the response.
+  security:
+    - JWTAuth: []
+  responses:
+    "200":
+      description: OK
+      headers:
+        Cache-Control:
+          description: Browser cache lifetime for the image response
+          schema:
+            type: string
+            example: private, max-age=86400
+      content:
+        application/json:
+          schema:
+            $ref: ../schema/AllImages.yaml
+    default:
+      $ref: ../components/GenericError.yaml#/GenericError

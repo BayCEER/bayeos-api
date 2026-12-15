@@ -138,6 +138,19 @@ func TestCreateUser(t *testing.T) {
 	require.Equal(t, "Seymour Skinner", user.DisplayName)
 	require.Equal(t, "seymour@simpsons.com", user.EmailAddress)
 	require.False(t, user.SuperUser)
+	require.Equal(t, int32(model.HOME_ID), user.HomeNodeID)
+
+	// A user created with a private home folder gets a dedicated node.
+	sucHome := model.SignUpCredentials{SignInName: "seymour-home", DisplayName: "Seymour Home",
+		EmailAddress: "seymour-home@simpsons.com", Password: "secretpassword", CreateHomeNode: true}
+	req, err = NewJWTRequest("POST", "/bayeos-api/users", sucHome, jt)
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusCreated, w.Code)
+	var homeUser model.User
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &homeUser))
+	require.NotEqual(t, int32(model.HOME_ID), homeUser.HomeNodeID)
 
 	// Verify persisted user is readable by id
 	req, err = NewJWTRequest("GET", fmt.Sprintf("/bayeos-api/users/%d", user.ID), nil, jt)
@@ -235,14 +248,16 @@ func TestUserImageCRUD(t *testing.T) {
 	require.Equal(t, "image/png", w.Header().Get("Content-Type"))
 	require.Equal(t, pngData, w.Body.Bytes())
 
-	// Another non-super user cannot read, create or delete the image of others
+	// Any authenticated user can read images, but only the owner or a superuser
+	// can upload or delete them.
 	otherToken, err := SignUp("moe", "secretpassword")
 	require.NoError(t, err)
 	req, err = NewJWTRequest("GET", fmt.Sprintf("/bayeos-api/users/%d/image", user.ID), nil, otherToken)
 	require.NoError(t, err)
 	w = httptest.NewRecorder()
 	router.ServeHTTP(w, req)
-	require.Equal(t, http.StatusForbidden, w.Code)
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Equal(t, pngData, w.Body.Bytes())
 
 	req, err = NewJWTReaderRequest("POST", fmt.Sprintf("/bayeos-api/users/%d/image", user.ID), bytes.NewReader(jpegData), otherToken)
 	require.NoError(t, err)

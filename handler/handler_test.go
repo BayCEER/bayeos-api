@@ -28,9 +28,12 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-const (
-	PG_DB_URL = "postgres://bayeos:bayeos@localhost:5432/bayeos"
-)
+var PG_DB_URL = func() string {
+	if url := os.Getenv("BAYEOS_TEST_DB_URL"); url != "" {
+		return url
+	}
+	return "postgres://bayeos:bayeos@localhost:5432/bayeos"
+}()
 
 var router *gin.Engine
 var sqlRepo repository.SqlRepo
@@ -101,6 +104,7 @@ func setup() {
 		NodeTokenService:  service.NewNodeTokenService(sqlRepo),
 		NodePrivService:   service.NewNodePrivService(sqlRepo),
 		UserGroupService:  service.NewUserGroupService(sqlRepo),
+		ImageService:      service.NewImageService(sqlRepo),
 		ChartService:      service.NewChartService(sqlRepo),
 		FavoriteService:   service.NewFavoriteService(sqlRepo),
 		IDTokenService:    IDTokenService,
@@ -218,7 +222,8 @@ func SignIn(name string, password string) (string, error) {
 
 func SignUp(name string, password string) (string, error) {
 	req, err := NewRequest("POST", "/bayeos-api/auth/signup", model.SignUpCredentials{SignInName: name,
-		DisplayName: name, EmailAddress: fmt.Sprintf("%v@simpsons.com", name), Password: password})
+		DisplayName: name, EmailAddress: fmt.Sprintf("%v@simpsons.com", name), Password: password,
+		CreateHomeNode: true})
 	if err != nil {
 		return "", err
 	}

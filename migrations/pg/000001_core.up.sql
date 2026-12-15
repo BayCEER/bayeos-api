@@ -17,7 +17,7 @@ create table node_token (
         node_id int not null,
         active bool default true,
         token uuid not null,
-        permission int not null default 7 check (permission between 0 and 7)
+        permission int not null default 6 check (permission in (0, 2, 4, 6))
 );
 
 
@@ -46,6 +46,7 @@ CREATE TABLE user_group_member (
     id serial primary key,
     group_id int not null,
     user_id int not null,
+    role text not null default 'member' check (role in ('member', 'admin')),
     CONSTRAINT uk_user_group_member UNIQUE (group_id, user_id)
 );
 
@@ -53,6 +54,13 @@ CREATE TABLE user_images (
  id SERIAL PRIMARY KEY,
  user_id INTEGER NOT NULL,
  image_data BYTEA NOT NULL, 
+ mime_type TEXT NOT NULL DEFAULT 'image/jpeg'
+);
+
+CREATE TABLE user_group_images (
+ id SERIAL PRIMARY KEY,
+ group_id INTEGER NOT NULL,
+ image_data BYTEA NOT NULL,
  mime_type TEXT NOT NULL DEFAULT 'image/jpeg'
 );
 
@@ -156,13 +164,73 @@ update
     node for each row execute procedure update_node_path();
 ;
 
-CREATE OR REPLACE FUNCTION get_node_permission(in _node_id integer, in _user_id integer)
+CREATE OR REPLACE FUNCTION get_node_direct_permission(in _node_id integer, in _user_id integer)
  RETURNS integer
  AS $function$
 declare
     _p bit(3);
-	_super_user bool;
     _p_return bit(3) = B'000';
+begin
+ -- Direct user grants and grants for groups the user belongs to
+ for _p in select np.permission::bit(3) from node_privilege np
+ where np.node_id = _node_id and
+ (np.grantee_id = _user_id or np.grantee_group_id in (select group_id from user_group_member where user_id = _user_id)) loop
+    _p_return := _p_return | _p;
+ end loop;
+ return _p_return::integer;
+end;
+$function$
+LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION get_node_ancestor_permission(in _node_id integer, in _user_id integer)
+ RETURNS integer
+ AS $function$
+declare
+    _p bit(3);
+    _p_return bit(3) = B'000';
+begin
+ -- Grants on ancestors for the user and groups they belong to
+ for _p in select np.permission::bit(3) from node_privilege np
+ where np.node_id in (select unnest((path).ids) as id from node n where id = _node_id)
+ and np.node_id != _node_id and
+ (np.grantee_id = _user_id or np.grantee_group_id in (select group_id from user_group_member where user_id = _user_id)) loop
+	_p_return := _p_return | _p;
+ end loop;
+ return _p_return::integer;
+end;
+$function$
+LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION get_node_successor_read(in _node_id integer, in _user_id integer)
+ RETURNS boolean
+ AS $function$
+ select exists (
+    select 1
+    from node_privilege np
+    where np.node_id in (
+        select id
+        from node
+        where _node_id = any ((path).ids)
+          and node.id != _node_id
+    )
+      and (
+        np.grantee_id = _user_id
+        or np.grantee_group_id in (
+            select group_id
+            from user_group_member
+            where user_id = _user_id
+        )
+    )
+ );
+$function$
+LANGUAGE sql;
+
+CREATE OR REPLACE FUNCTION get_node_permission(in _node_id integer, in _user_id integer)
+ RETURNS integer
+ AS $function$
+declare
+    _super_user bool;
+    _p_return bit(3);
 begin
  select super_user into _super_user from users where id = _user_id;
  if not found then
@@ -170,15 +238,10 @@ begin
  elsif _super_user then
    return 7;
  end if;
- -- Ancestor privileges: direct user grants + group grants for groups the user belongs to
- for _p in select np.permission::bit(3) from node_privilege np where np.node_id in (select unnest((path).ids) as id from node n where id = _node_id) and (np.grantee_id = _user_id or np.grantee_group_id in (select group_id from user_group_member where user_id = _user_id)) loop
-	_p_return := _p_return | _p;
- end loop;
- if (_p_return & 4::bit(3)) != 4::bit(3) then
-	perform from node_privilege np where np.node_id in (select id from node where _node_id = any ((path).ids) and node.id != _node_id) and (np.grantee_id = _user_id or np.grantee_group_id in (select group_id from user_group_member where user_id = _user_id));
-	if found then
-		return (_p_return | 4::bit(3))::integer ;
-	end if;
+ _p_return := get_node_direct_permission(_node_id, _user_id)::bit(3)
+    | get_node_ancestor_permission(_node_id, _user_id)::bit(3);
+ if (_p_return & B'100') = B'000' and get_node_successor_read(_node_id, _user_id) then
+    return (_p_return | B'100')::integer;
  end if;
  return _p_return::integer;
 end;
@@ -262,6 +325,7 @@ create index node_parent_id on node (parent_id);
 create index node_path_id on node using gin (((path).ids));
 
 CREATE UNIQUE INDEX uk_user_images_user_id ON user_images (user_id);
+CREATE UNIQUE INDEX uk_user_group_images_group_id ON user_group_images (group_id);
 
 -- Prevent duplicate group grants per node
 CREATE UNIQUE INDEX uk_node_privilege_group ON node_privilege (node_id, grantee_group_id) WHERE grantee_group_id IS NOT NULL;
@@ -309,6 +373,11 @@ ALTER TABLE user_group_member ADD CONSTRAINT fk_user_group_member_user
 
 ALTER TABLE user_images ADD CONSTRAINT fk_user_images_users
     FOREIGN KEY (user_id) REFERENCES "users" (id) MATCH SIMPLE
+    ON UPDATE CASCADE
+    ON DELETE CASCADE;
+
+ALTER TABLE user_group_images ADD CONSTRAINT fk_user_group_images_user_group
+    FOREIGN KEY (group_id) REFERENCES user_group (id) MATCH SIMPLE
     ON UPDATE CASCADE
     ON DELETE CASCADE;
 

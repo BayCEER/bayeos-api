@@ -11,9 +11,26 @@ parameters:
     schema:
       type: integer
       format: int32
+patch:
+  summary: Change a group member's role
+  description: Super users or group admins only. Group admins cannot change their own role or remove the last admin.
+  tags:
+    - UserGroups
+  security:
+    - JWTAuth: []
+  requestBody:
+    content:
+      application/json:
+        schema:
+          $ref: ../schema/UserGroupMemberRoleUpdate.yaml
+  responses:
+    "200":
+      description: member role updated
+    default:
+      $ref: ../components/GenericError.yaml#/GenericError
 delete:
   summary: Remove a member from a user group
-  description: Super users only.
+  description: Super users or group admins only. Group admins cannot remove themselves or the last admin.
   tags:
     - UserGroups
   security:

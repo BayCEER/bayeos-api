@@ -61,7 +61,7 @@ func (a tokenAccess) Permission(ctx context.Context, nodeID int32) (uint8, error
 	if !in {
 		return 0, nil
 	}
-	return a.perm, nil
+	return a.perm & model.NODE_TOKEN_PERMISSION, nil
 }
 
 // NodeAccessFactory builds a model.NodeAccess for the subject of a request. It

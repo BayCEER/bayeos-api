@@ -10,4 +10,5 @@ type SignUpCredentials struct {
 	DisplayName  string `json:"display_name" binding:"required"`
 	EmailAddress string `json:"email_address" binding:"required"`
 	Password     string `json:"password" binding:"required"`
+	CreateHomeNode bool `json:"create_home_node"`
 }

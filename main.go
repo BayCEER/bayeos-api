@@ -220,6 +220,7 @@ func main() {
 	nodePrivService := service.NewNodePrivService(sqlRepo)
 	nodeTokenService := service.NewNodeTokenService(sqlRepo)
 	userGroupService := service.NewUserGroupService(sqlRepo)
+	imageService := service.NewImageService(sqlRepo)
 
 	idTokenService := service.NewTokenService(&service.TSConfig{
 		APIKey:            mustGetEnv("WS_API_KEY"),
@@ -266,6 +267,7 @@ func main() {
 		NodeTokenService:  nodeTokenService,
 		IDTokenService:    idTokenService,
 		UserGroupService:  userGroupService,
+		ImageService:      imageService,
 		ChartService:      chartService,
 		FavoriteService:   favoriteService,
 		TimeseriesService: timeseriesService,

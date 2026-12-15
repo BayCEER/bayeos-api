@@ -48,6 +48,8 @@ paths:
     $ref: paths/auth/password.yaml
   /auth/signout:
     $ref: paths/auth/signout.yaml
+  /images:
+    $ref: paths/images.yaml
   /users:
     $ref: paths/users.yaml
   /users/{id}:
@@ -65,6 +67,8 @@ paths:
     $ref: paths/usergroups.yaml
   /usergroups/{id}:
     $ref: paths/usergroups_{id}.yaml
+  /usergroups/{id}/image:
+    $ref: paths/usergroups_{id}_image.yaml
   /usergroups/{id}/members:
     $ref: paths/usergroups_{id}_members.yaml
   /usergroups/{id}/members/{uid}:

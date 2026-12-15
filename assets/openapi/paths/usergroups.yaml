@@ -2,7 +2,7 @@ get:
   summary: Get user groups
   tags:
     - "UserGroups"
-  description: "Get user groups, optionally filtered by ids or display name pattern. Super users only."
+  description: "Get user groups, optionally filtered by ids or display name pattern. Super users see all groups; other users see only groups they belong to."
   security:
     - JWTAuth: []
   parameters:

@@ -9,6 +9,7 @@ import (
 
 	"github.com/BayCEER/bayeos/bayeos-api/model"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/guregu/null.v4"
 )
 
 // newNodeTokenRequest is NewRequest with a Node-Token header instead of a JWT.
@@ -44,8 +45,8 @@ func createNodeToken(t *testing.T, jwt string, nodeID int32, body any) model.Nod
 
 // TestNodeTokenAuthenticatesNodeRoutes exercises the whole node-token path
 // through the real router: a token acts on its subtree, is bound by its
-// permission bits, cannot reach token management, and stops working when
-// deactivated.
+// read/write permission bits, cannot reach token management, and stops working
+// when deactivated.
 func TestNodeTokenAuthenticatesNodeRoutes(t *testing.T) {
 	jwt, err := SignUp("wiggum", "springfield1")
 	require.NoError(t, err)
@@ -54,9 +55,21 @@ func TestNodeTokenAuthenticatesNodeRoutes(t *testing.T) {
 
 	child := createChildNode(t, jwt, user.HomeNodeID, "Server")
 
-	// A default token carries full permission.
+	// A default token carries read+write permission.
 	full := createNodeToken(t, jwt, child.ID, nil)
-	require.EqualValues(t, model.FULL_PERMISSION, full.Permission)
+	require.EqualValues(t, model.NODE_TOKEN_PERMISSION, full.Permission)
+
+	badReq, err := NewJWTRequest("POST", fmt.Sprintf("/bayeos-api/nodes/%d/tokens", child.ID), map[string]any{"permission": model.FULL_PERMISSION}, jwt)
+	require.NoError(t, err)
+	badW := httptest.NewRecorder()
+	router.ServeHTTP(badW, badReq)
+	require.Equal(t, http.StatusBadRequest, badW.Code)
+
+	badReq, err = NewJWTRequest("PATCH", fmt.Sprintf("/bayeos-api/nodes/%d/tokens/%d", child.ID, full.ID), map[string]any{"permission": model.FULL_PERMISSION}, jwt)
+	require.NoError(t, err)
+	badW = httptest.NewRecorder()
+	router.ServeHTTP(badW, badReq)
+	require.Equal(t, http.StatusBadRequest, badW.Code)
 
 	// It can read the node it was minted on.
 	req, err := newNodeTokenRequest("GET", fmt.Sprintf("/bayeos-api/nodes/%d", child.ID), nil, full.Token.String())
@@ -95,6 +108,21 @@ func TestNodeTokenAuthenticatesNodeRoutes(t *testing.T) {
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusForbidden, w.Code)
 
+	writeOnly := createNodeToken(t, jwt, child.ID, map[string]any{"permission": model.WRITE_PERMISSION})
+	require.EqualValues(t, model.WRITE_PERMISSION, writeOnly.Permission)
+
+	req, err = newNodeTokenRequest("GET", fmt.Sprintf("/bayeos-api/nodes/%d", child.ID), nil, writeOnly.Token.String())
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusForbidden, w.Code)
+
+	req, err = newNodeTokenRequest("PATCH", fmt.Sprintf("/bayeos-api/nodes/%d", child.ID), map[string]any{"display_name": "write-only"}, writeOnly.Token.String())
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+
 	// Deactivating a token makes it unusable.
 	req, err = NewJWTRequest("PATCH", fmt.Sprintf("/bayeos-api/nodes/%d/tokens/%d", child.ID, full.ID), map[string]any{"active": false}, jwt)
 	require.NoError(t, err)
@@ -107,4 +135,53 @@ func TestNodeTokenAuthenticatesNodeRoutes(t *testing.T) {
 	w = httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusUnauthorized, w.Code)
+}
+func TestNodeTokenManagementRequiresFullPermission(t *testing.T) {
+	ownerToken, err := SignUp("token-mgr-owner", "springfield1")
+	require.NoError(t, err)
+	owner, err := CurrentUser(ownerToken)
+	require.NoError(t, err)
+
+	child := createChildNode(t, ownerToken, owner.HomeNodeID, "Managed Server")
+	token := createNodeToken(t, ownerToken, child.ID, nil)
+
+	granteeToken, err := SignUp("token-mgr-rw", "springfield1")
+	require.NoError(t, err)
+	grantee, err := CurrentUser(granteeToken)
+	require.NoError(t, err)
+
+	priv := model.NodePrivilege{GranteeID: null.IntFrom(int64(grantee.ID)), Permission: model.NODE_TOKEN_PERMISSION}
+	req, err := NewJWTRequest("POST", fmt.Sprintf("/bayeos-api/nodes/%d/privileges", child.ID), priv, ownerToken)
+	require.NoError(t, err)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusCreated, w.Code)
+
+	req, err = NewJWTRequest("GET", fmt.Sprintf("/bayeos-api/nodes/%d", child.ID), nil, granteeToken)
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	tests := []struct {
+		name   string
+		method string
+		url    string
+		body   any
+	}{
+		{"list", "GET", fmt.Sprintf("/bayeos-api/nodes/%d/tokens", child.ID), nil},
+		{"create", "POST", fmt.Sprintf("/bayeos-api/nodes/%d/tokens", child.ID), nil},
+		{"get", "GET", fmt.Sprintf("/bayeos-api/nodes/%d/tokens/%d", child.ID, token.ID), nil},
+		{"patch", "PATCH", fmt.Sprintf("/bayeos-api/nodes/%d/tokens/%d", child.ID, token.ID), map[string]any{"active": false}},
+		{"delete", "DELETE", fmt.Sprintf("/bayeos-api/nodes/%d/tokens/%d", child.ID, token.ID), nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req, err := NewJWTRequest(tt.method, tt.url, tt.body, granteeToken)
+			require.NoError(t, err)
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+			require.Equal(t, http.StatusForbidden, w.Code)
+		})
+	}
 }

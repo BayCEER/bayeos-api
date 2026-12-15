@@ -64,16 +64,21 @@ func (s *userService) CreateUser(tx context.Context, cre model.SignUpCredentials
 
 	if err := s.sqlRepo.Do(ctx, func(repo repository.SqlRepo) error {
 
-		// Get users home folder
-		homeNode, err := repo.FindNodeByID(ctx, model.HOME_ID)
-		if err != nil {
-			return err
-		}
-
-		// Create new folder, raises an error if a node with the same name already exists !
-		node := model.Node{DisplayName: cre.DisplayName, ParentID: homeNode.ID, Kind: "Folder"}
-		if err := repo.CreateNode(ctx, &node); err != nil {
-			return err
+		// A user either gets a private home folder below the system users node,
+		// or uses the system users node itself as their home.
+		var homeNodeID int32 = model.HOME_ID
+		var homeNode *model.Node
+		if cre.CreateHomeNode {
+			usersNode, err := repo.FindNodeByID(ctx, model.HOME_ID)
+			if err != nil {
+				return err
+			}
+			node := model.Node{DisplayName: cre.DisplayName, ParentID: usersNode.ID, Kind: "Folder"}
+			if err := repo.CreateNode(ctx, &node); err != nil {
+				return err
+			}
+			homeNodeID = node.ID
+			homeNode = &node
 		}
 
 		hash, err := s.encodeMD5(cre.Password)
@@ -83,7 +88,7 @@ func (s *userService) CreateUser(tx context.Context, cre model.SignUpCredentials
 
 		// Create user
 		u = model.User{DisplayName: cre.DisplayName, EmailAddress: cre.EmailAddress, SignInName: cre.SignInName,
-			PasswordHash: hash, HomeNodeID: node.ID}
+			PasswordHash: hash, HomeNodeID: homeNodeID}
 		if err := repo.CreateUser(ctx, &u); err != nil {
 			if repository.IsUniqueViolation(err) {
 				return fmt.Errorf("sign in name %q already exists: %w", cre.SignInName, ErrSignInNameTaken)
@@ -91,17 +96,19 @@ func (s *userService) CreateUser(tx context.Context, cre model.SignUpCredentials
 			return err
 		}
 
-		// Grant the new user full access to their home folder. Sign up is
-		// unauthenticated, so there is no grantor on the request; the system
-		// user stands in. It cannot be the new user itself, which
-		// ck_node_privilege_grantor forbids.
-		sysUserID, err := repo.FindSysUserID(ctx)
-		if err != nil {
-			return fmt.Errorf("failed to resolve system user as grantor: %w", err)
-		}
-		p := model.NewNodePrivilege(node.ID, sysUserID, u.ID)
-		if err := repo.CreateNodePriv(ctx, &p); err != nil {
-			return err
+		if homeNode != nil {
+			// Grant the new user full access to their home folder. Sign up is
+			// unauthenticated, so there is no grantor on the request; the system
+			// user stands in. It cannot be the new user itself, which
+			// ck_node_privilege_grantor forbids.
+			sysUserID, err := repo.FindSysUserID(ctx)
+			if err != nil {
+				return fmt.Errorf("failed to resolve system user as grantor: %w", err)
+			}
+			p := model.NewNodePrivilege(homeNode.ID, sysUserID, u.ID)
+			if err := repo.CreateNodePriv(ctx, &p); err != nil {
+				return err
+			}
 		}
 
 		return nil

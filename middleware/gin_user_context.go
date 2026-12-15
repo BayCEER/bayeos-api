@@ -12,7 +12,8 @@ const (
 	CtxAuthUser = "AuthUser"
 	// CtxUserID is the :id path target of <context>/users/:id routes. It is the
 	// user being operated on, which is not necessarily the authenticated user.
-	CtxUserID = "UserID"
+	CtxUserID  = "UserID"
+	CtxGroupID = "GroupID"
 	// CtxNodeID is the node id extracted from path/body/query or node auth.
 	CtxNodeID = "NodeID"
 	// CtxNode is reserved for a node entity in the context.
@@ -57,6 +58,15 @@ func AuthUserIDFromContext(c *gin.Context) (int32, bool) {
 // UserIDFromContext returns the userID
 func UserIDFromContext(c *gin.Context) (int32, bool) {
 	v, ok := c.Get(CtxUserID)
+	if !ok {
+		return 0, false
+	}
+	id, ok := v.(int32)
+	return id, ok
+}
+
+func GroupIDFromContext(c *gin.Context) (int32, bool) {
+	v, ok := c.Get(CtxGroupID)
 	if !ok {
 		return 0, false
 	}

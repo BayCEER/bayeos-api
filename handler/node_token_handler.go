@@ -47,13 +47,19 @@ func (h *Handler) CreateNodeToken(c *gin.Context) {
 		mw.AbortWithBadRequestError(c, "invalid query parameter")
 		return
 	} else {
-		// Optional body: {"permission": <0-7>}. Absent means full permission.
 		var body struct {
 			Permission *uint8 `json:"permission"`
 		}
-		_ = c.ShouldBindJSON(&body)
-		permission := model.FULL_PERMISSION
+		if err := c.ShouldBindJSON(&body); err != nil && err != io.EOF {
+			mw.AbortWithBadRequestError(c, "Invalid request body")
+			return
+		}
+		permission := model.NODE_TOKEN_PERMISSION
 		if body.Permission != nil {
+			if !model.ValidNodeTokenPermission(*body.Permission) {
+				mw.AbortWithBadRequestError(c, "Invalid permission")
+				return
+			}
 			permission = *body.Permission
 		}
 		nt := model.NewNodeToken(id, permission)
@@ -104,6 +110,21 @@ func (h *Handler) UpdateNodeToken(c *gin.Context) {
 		var fields map[string]interface{}
 		if err := json.Unmarshal(jsonData, &fields); err != nil {
 			mw.AbortWithBadRequestError(c, "Invalid field data in request body")
+			return
+		}
+		var permissionPatch struct {
+			Permission *uint8 `json:"permission"`
+		}
+		if err := json.Unmarshal(jsonData, &permissionPatch); err != nil {
+			mw.AbortWithBadRequestError(c, "Invalid permission")
+			return
+		}
+		if rawPermission, exists := fields["permission"]; exists && rawPermission == nil {
+			mw.AbortWithBadRequestError(c, "Invalid permission")
+			return
+		}
+		if permissionPatch.Permission != nil && !model.ValidNodeTokenPermission(*permissionPatch.Permission) {
+			mw.AbortWithBadRequestError(c, "Invalid permission")
 			return
 		}
 		if err := h.NodeTokenService.UpdateNodeToken(c.Request.Context(), id, &fields); err != nil {

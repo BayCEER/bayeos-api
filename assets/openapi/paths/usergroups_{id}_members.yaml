@@ -7,7 +7,7 @@ parameters:
       format: int32
 get:
   summary: List members of a user group
-  description: Returns the user objects of all members of the group. Super users only.
+  description: Returns all members with their group role. Super users or members of the group.
   tags:
     - UserGroups
   security:
@@ -20,12 +20,12 @@ get:
           schema:
             type: array
             items:
-              $ref: ../schema/User.yaml
+              $ref: ../schema/UserGroupMember.yaml
     default:
       $ref: ../components/GenericError.yaml#/GenericError
 post:
   summary: Add members to a user group
-  description: "Batch add users by id. Existing memberships are silently ignored. Super users only."
+  description: "Batch add users with a group role. Existing memberships are silently ignored. Super users or group admins only."
   tags:
     - UserGroups
   security:

@@ -171,7 +171,7 @@ func TestNodePermissionCheckUsesContextAccess(t *testing.T) {
 	}{
 		{name: "read allowed with read bit", method: http.MethodGet, perm: model.READ_PERMISSION + model.WRITE_PERMISSION, stored: model.READ_PERMISSION, wantStatus: http.StatusOK},
 		{name: "read denied without read bit", method: http.MethodGet, perm: model.READ_PERMISSION + model.WRITE_PERMISSION, stored: model.WRITE_PERMISSION, wantStatus: http.StatusForbidden},
-		{name: "write allowed with full", method: http.MethodPatch, perm: model.READ_PERMISSION + model.WRITE_PERMISSION, stored: model.FULL_PERMISSION, wantStatus: http.StatusOK},
+		{name: "write allowed with read+write", method: http.MethodPatch, perm: model.READ_PERMISSION + model.WRITE_PERMISSION, stored: model.NODE_TOKEN_PERMISSION, wantStatus: http.StatusOK},
 		{name: "grant denied without grant bit", method: http.MethodPost, perm: model.FULL_PERMISSION, stored: model.READ_PERMISSION + model.WRITE_PERMISSION, wantStatus: http.StatusForbidden},
 	}
 

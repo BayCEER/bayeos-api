@@ -1,0 +1,17 @@
+type: object
+required:
+  - id
+  - mime_type
+  - data
+properties:
+  id:
+    type: integer
+    format: int32
+    description: Id of the owning user or user group
+  mime_type:
+    type: string
+    example: image/png
+  data:
+    type: string
+    format: byte
+    description: Base64-encoded image bytes without the data URL prefix

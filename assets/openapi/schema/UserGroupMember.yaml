@@ -1,0 +1,13 @@
+type: object
+required:
+  - user_id
+  - role
+  - user
+properties:
+  user_id:
+    type: integer
+    format: int32
+  role:
+    $ref: ./GroupMemberRole.yaml
+  user:
+    $ref: ./User.yaml

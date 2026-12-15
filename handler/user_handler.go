@@ -101,14 +101,28 @@ func (h *Handler) UpdateUser(c *gin.Context) {
 			return
 		}
 
-		// memberids maps onto the user_group_member join table, not a users
+		// group_memberships maps onto the user_group_member join table, not a users
 		// column
 		var body struct {
-			MemberIDs []int32 `json:"memberids"`
+			GroupMemberships []model.UserGroupMembership `json:"group_memberships"`
 		}
 		if err := json.Unmarshal(jsonData, &body); err != nil {
 			mw.AbortWithBadRequestError(c, "Invalid request body")
 			return
+		}
+
+		if body.GroupMemberships != nil {
+			user, exists := mw.AuthUserFromContext(c)
+			if !exists || !user.SuperUser {
+				mw.AbortWithForbiddenError(c, "Missing privileges")
+				return
+			}
+			for _, membership := range body.GroupMemberships {
+				if !model.ValidGroupMemberRole(membership.Role) {
+					mw.AbortWithBadRequestError(c, "Invalid group membership role (allowed: member, admin)")
+					return
+				}
+			}
 		}
 
 		// Set field values (membership is handled separately below)
@@ -117,7 +131,7 @@ func (h *Handler) UpdateUser(c *gin.Context) {
 			mw.AbortWithBadRequestError(c, "Invalid request body")
 			return
 		}
-		delete(fields, "memberids")
+		delete(fields, "group_memberships")
 		if err := h.UserService.UpdateUser(c.Request.Context(), id, &fields); err != nil {
 			if mw.AbortWithBadRequestIfReadOnlyField(c, err) {
 				return
@@ -130,15 +144,8 @@ func (h *Handler) UpdateUser(c *gin.Context) {
 			return
 		}
 
-		// Changing group membership is a super-user action; a user must not be
-		// able to add themselves to groups via self-service patching.
-		if body.MemberIDs != nil {
-			user, exists := mw.AuthUserFromContext(c)
-			if !exists || !user.SuperUser {
-				mw.AbortWithForbiddenError(c, "Missing privileges")
-				return
-			}
-			if err := h.UserGroupService.SetUserMemberships(c.Request.Context(), id, body.MemberIDs); err != nil {
+		if body.GroupMemberships != nil {
+			if err := h.UserGroupService.SetUserMemberships(c.Request.Context(), id, body.GroupMemberships); err != nil {
 				mw.AbortWithInternalError(c, "Failed to update user group memberships")
 				return
 			}
@@ -175,6 +182,8 @@ func (h *Handler) GetUserImage(c *gin.Context) {
 			mw.AbortWithNotFoundError(c, "UserImage", "id", c.Param("id"))
 			return
 		} else {
+			// Enable browser caching for user images (1 day)
+			c.Header("Cache-Control", "public, max-age=86400")
 			c.Data(http.StatusOK, mimeType, imageData)
 		}
 	}

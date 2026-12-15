@@ -19,6 +19,7 @@ type Handler struct {
 	NodePrivService   service.NodePrivService
 	IDTokenService    service.IDTokenService
 	UserGroupService  service.UserGroupService
+	ImageService      service.ImageService
 	ChartService      service.ChartService
 	FavoriteService   service.FavoriteService
 	TimeseriesService service.TimeseriesService
@@ -38,6 +39,7 @@ type Config struct {
 	NodePrivService   service.NodePrivService
 	IDTokenService    service.IDTokenService
 	UserGroupService  service.UserGroupService
+	ImageService      service.ImageService
 	ChartService      service.ChartService
 	FavoriteService   service.FavoriteService
 	TimeseriesService service.TimeseriesService
@@ -60,6 +62,7 @@ func NewMainHandler(c *Config) {
 		NodePrivService:   c.NodePrivService,
 		IDTokenService:    c.IDTokenService,
 		UserGroupService:  c.UserGroupService,
+		ImageService:      c.ImageService,
 		ChartService:      c.ChartService,
 		FavoriteService:   c.FavoriteService,
 		TimeseriesService: c.TimeseriesService,
@@ -88,11 +91,14 @@ func NewMainHandler(c *Config) {
 	sec.PUT("/auth/password", h.SetPassword)
 	sec.POST("/auth/signout", h.SignOut)
 
+	// Images are readable by any authenticated user. Upload and delete remain
+	// restricted to the owning user or a superuser.
+	sec.GET("/images", h.GetAllImages)
+
 	// Users
 	sec.GET("/users", h.GetUsers)
 	sec.GET("/users/:id", m.IdFromPath("id", "UserID"), m.UserPermissionCheck(), h.GetUser)
 
-	// Images are public for all users, but only the user itself or a superuser can upload or delete an image.
 	sec.GET("/users/:id/image", m.IdFromPath("id", "UserID"), h.GetUserImage)
 
 	sec.POST("/users/:id/image", m.IdFromPath("id", "UserID"), m.UserPermissionCheck(), h.CreateUserImage)
@@ -107,16 +113,21 @@ func NewMainHandler(c *Config) {
 	sec.DELETE("/users/:id", m.AuthSuper(), h.DeleteUser)
 
 	// User group
-	sec.GET("/usergroups", m.AuthSuper(), h.GetUserGroups)
+	groupReadCheck := m.GroupMemberAccessCheck(c.UserGroupService, false)
+	groupAdminCheck := m.GroupMemberAccessCheck(c.UserGroupService, true)
+
+	sec.GET("/usergroups", h.GetUserGroups)
 	sec.POST("/usergroups", m.AuthSuper(), h.CreateUserGroup)
 
-	sec.GET("/usergroups/:id", m.AuthSuper(), h.GetUserGroup)
-	sec.PATCH("/usergroups/:id", m.AuthSuper(), h.UpdateUserGroup)
-	sec.DELETE("/usergroups/:id", m.AuthSuper(), h.DeleteUserGroup)
+	sec.GET("/usergroups/:id", m.IdFromPath("id", "GroupID"), groupReadCheck, h.GetUserGroup)
+	sec.GET("/usergroups/:id/image", m.IdFromPath("id", "GroupID"), h.GetUserGroupImage)
+	sec.PATCH("/usergroups/:id", m.IdFromPath("id", "GroupID"), m.AuthSuper(), h.UpdateUserGroup)
+	sec.DELETE("/usergroups/:id", m.IdFromPath("id", "GroupID"), m.AuthSuper(), h.DeleteUserGroup)
 
-	sec.GET("/usergroups/:id/members", m.AuthSuper(), h.GetUserGroupMembers)
-	sec.POST("/usergroups/:id/members", m.AuthSuper(), h.AddUserGroupMembers)
-	sec.DELETE("/usergroups/:id/members/:uid", m.AuthSuper(), h.RemoveUserGroupMember)
+	sec.GET("/usergroups/:id/members", m.IdFromPath("id", "GroupID"), groupReadCheck, h.GetUserGroupMembers)
+	sec.POST("/usergroups/:id/members", m.IdFromPath("id", "GroupID"), groupAdminCheck, h.AddUserGroupMembers)
+	sec.PATCH("/usergroups/:id/members/:uid", m.IdFromPath("id", "GroupID"), m.IdFromPath("uid", "UserID"), groupAdminCheck, h.UpdateUserGroupMemberRole)
+	sec.DELETE("/usergroups/:id/members/:uid", m.IdFromPath("id", "GroupID"), m.IdFromPath("uid", "UserID"), groupAdminCheck, h.RemoveUserGroupMember)
 
 	sec.GET("/usergroups/:id/privileges", m.AuthSuper(), h.GetUserGroupPrivileges)
 
@@ -135,12 +146,14 @@ func NewMainHandler(c *Config) {
 	nodeSec.DELETE("/nodes/:id", m.IdFromPath("id", "NodeID"), rwCheck, h.DeleteNode)
 
 	// Token and privilege management stay user-only: a node token must not be
-	// able to mint tokens or hand out privileges.
-	sec.GET("/nodes/:id/tokens", m.IdFromPath("id", "NodeID"), rwCheck, h.GetNodeTokens)
-	sec.POST("/nodes/:id/tokens", m.IdFromPath("id", "NodeID"), rwCheck, h.CreateNodeToken)
-	sec.GET("/nodes/:id/tokens/:nid", m.IdFromPath("id", "NodeID"), rwCheck, h.GetNodeToken)
-	sec.DELETE("/nodes/:id/tokens/:nid", m.IdFromPath("id", "NodeID"), rwCheck, h.DeleteNodeToken)
-	sec.PATCH("/nodes/:id/tokens/:nid", m.IdFromPath("id", "NodeID"), rwCheck, h.UpdateNodeToken)
+	// able to mint tokens or hand out privileges. Managing tokens requires full
+	// node permission because tokens expose credentials and are not revalidated
+	// against the creator's current user or group permissions.
+	sec.GET("/nodes/:id/tokens", m.IdFromPath("id", "NodeID"), rwgCheck, h.GetNodeTokens)
+	sec.POST("/nodes/:id/tokens", m.IdFromPath("id", "NodeID"), rwgCheck, h.CreateNodeToken)
+	sec.GET("/nodes/:id/tokens/:nid", m.IdFromPath("id", "NodeID"), rwgCheck, h.GetNodeToken)
+	sec.DELETE("/nodes/:id/tokens/:nid", m.IdFromPath("id", "NodeID"), rwgCheck, h.DeleteNodeToken)
+	sec.PATCH("/nodes/:id/tokens/:nid", m.IdFromPath("id", "NodeID"), rwgCheck, h.UpdateNodeToken)
 	sec.GET("/nodes/:id/privileges", m.IdFromPath("id", "NodeID"), rwCheck, h.GetNodePrivs)
 	sec.POST("/nodes/:id/privileges", m.IdFromPath("id", "NodeID"), rwgCheck, h.CreateNodePriv)
 	sec.GET("/nodes/:id/privileges/:pid", m.IdFromPath("id", "NodeID"), rwCheck, h.GetNodePriv)

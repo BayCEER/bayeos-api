@@ -10,10 +10,9 @@ properties:
     format: email
   super_user:
     type: boolean
-  memberids:
+  group_memberships:
     type: array
     items:
-      type: integer
-      format: int32
+      $ref: ./UserGroupMembership.yaml
     description: >
-      Group ids to replace the user's group memberships; super user only.
+      Group memberships to replace the user's current memberships; super user only.

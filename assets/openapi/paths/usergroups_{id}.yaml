@@ -7,7 +7,7 @@ parameters:
       format: int32
 get:
   summary: Get a user group
-  description: Super users only.
+  description: Super users or members of the group.
   tags:
     - UserGroups
   security:

@@ -7,6 +7,7 @@ parameters:
       format: int32
 get:
   summary: Get a user image
+  description: Readable by any authenticated user. Upload and delete are restricted to the owning user or a superuser.
   tags:
     - Users
   security:
@@ -14,6 +15,12 @@ get:
   responses:
     "200":
       description: OK
+      headers:
+        Cache-Control:
+          description: Browser cache lifetime for the image
+          schema:
+            type: string
+            example: public, max-age=86400
       content:
         image/jpeg:
           schema:

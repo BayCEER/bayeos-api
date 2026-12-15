@@ -16,16 +16,27 @@ properties:
     readOnly: true
     type: string
     format: date-time
-  memberids:
+  members:
     readOnly: true
     type: array
     items:
-      type: integer
-      format: int32
-    description: User ids belonging to the group
+      $ref: ./UserGroupMember.yaml
+    description: Members of the group with their group role
 example:
   id: 1
   display_name: Field Technicians
   sys_group: false
   created_at: "2026-09-14T10:00:00.000"
-  memberids: [1, 2]
+  members:
+    - user_id: 1
+      role: admin
+      user:
+        id: 1
+        display_name: Homer Simpson
+        sign_in_name: homer
+    - user_id: 2
+      role: member
+      user:
+        id: 2
+        display_name: Marge Simpson
+        sign_in_name: marge

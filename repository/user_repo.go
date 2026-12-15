@@ -208,3 +208,21 @@ func (r *SqlRepo) DeleteUserImageByID(ctx context.Context, ID int32) error {
 	endQuerySpan(span, err)
 	return err
 }
+
+type UserImageRow struct {
+	UserID    int32  `db:"user_id"`
+	ImageData []byte `db:"image_data"`
+	MimeType  string `db:"mime_type"`
+}
+
+func (r *SqlRepo) FindAllUserImages(ctx context.Context) ([]UserImageRow, error) {
+	rows := []UserImageRow{}
+	stmt := `SELECT user_id, image_data, mime_type FROM user_images ORDER BY user_id`
+	c, span := withQuerySpan(ctx, stmt)
+	err := r.db.SelectContext(c, &rows, stmt)
+	endQuerySpan(span, err)
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}

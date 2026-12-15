@@ -83,12 +83,8 @@ func NewNodePrivilege(nodeID int32, grantorID int32, granteeID int32) NodePrivil
 	return NodePrivilege{NodeID: nodeID, GrantorID: grantorID, GranteeID: null.IntFrom(int64(granteeID)), Permission: FULL_PERMISSION}
 }
 
-// NewNodeToken creates a token for nodeID carrying the given permission bits
-// (0-7). Callers that do not vary the permission should pass FULL_PERMISSION.
+// NewNodeToken creates a token for nodeID carrying a valid node-token permission.
 func NewNodeToken(nodeID int32, permission uint8) NodeToken {
 	uu, _ := uuid.NewRandom()
-	if permission > FULL_PERMISSION {
-		permission = FULL_PERMISSION
-	}
 	return NodeToken{NodeID: nodeID, Token: uu, Permission: permission}
 }
