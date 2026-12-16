@@ -80,6 +80,14 @@ CREATE TABLE user_chart_series (
     created_at timestamp with time zone not null default now() 
 );
 
+CREATE TABLE user_favorite (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    node_id INTEGER NOT NULL REFERENCES node(id) ON DELETE CASCADE,
+    created_at timestamp with time zone not null default now(),
+    CONSTRAINT uq_user_favorite_node UNIQUE (user_id, node_id)
+);
+
 
 create table node_privilege (
         id serial primary key,
@@ -326,6 +334,8 @@ create index node_path_id on node using gin (((path).ids));
 
 CREATE UNIQUE INDEX uk_user_images_user_id ON user_images (user_id);
 CREATE UNIQUE INDEX uk_user_group_images_group_id ON user_group_images (group_id);
+
+CREATE INDEX user_favorite_user ON user_favorite(user_id, created_at DESC, id DESC);
 
 -- Prevent duplicate group grants per node
 CREATE UNIQUE INDEX uk_node_privilege_group ON node_privilege (node_id, grantee_group_id) WHERE grantee_group_id IS NOT NULL;

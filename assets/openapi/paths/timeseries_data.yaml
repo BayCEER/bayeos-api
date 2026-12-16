@@ -95,10 +95,11 @@ get:
       explode: false
       schema:
         type: array
+        maxItems: 100
         items:
           type: integer
           format: int32
-      description: Comma-separated timeseries node ids to fetch (e.g. `ids=5,6,7`)
+      description: Comma-separated timeseries node ids to fetch (e.g. `ids=5,6,7`); at most 100 ids per request
     - name: from
       in: query
       required: false

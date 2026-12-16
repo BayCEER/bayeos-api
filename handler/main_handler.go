@@ -113,18 +113,17 @@ func NewMainHandler(c *Config) {
 	sec.DELETE("/users/:id", m.AuthSuper(), h.DeleteUser)
 
 	// User group
-	groupReadCheck := m.GroupMemberAccessCheck(c.UserGroupService, false)
 	groupAdminCheck := m.GroupMemberAccessCheck(c.UserGroupService, true)
 
 	sec.GET("/usergroups", h.GetUserGroups)
-	sec.POST("/usergroups", m.AuthSuper(), h.CreateUserGroup)
+	sec.POST("/usergroups", h.CreateUserGroup)
 
-	sec.GET("/usergroups/:id", m.IdFromPath("id", "GroupID"), groupReadCheck, h.GetUserGroup)
+	sec.GET("/usergroups/:id", m.IdFromPath("id", "GroupID"), h.GetUserGroup)
 	sec.GET("/usergroups/:id/image", m.IdFromPath("id", "GroupID"), h.GetUserGroupImage)
-	sec.PATCH("/usergroups/:id", m.IdFromPath("id", "GroupID"), m.AuthSuper(), h.UpdateUserGroup)
-	sec.DELETE("/usergroups/:id", m.IdFromPath("id", "GroupID"), m.AuthSuper(), h.DeleteUserGroup)
+	sec.PATCH("/usergroups/:id", m.IdFromPath("id", "GroupID"), groupAdminCheck, h.UpdateUserGroup)
+	sec.DELETE("/usergroups/:id", m.IdFromPath("id", "GroupID"), groupAdminCheck, h.DeleteUserGroup)
 
-	sec.GET("/usergroups/:id/members", m.IdFromPath("id", "GroupID"), groupReadCheck, h.GetUserGroupMembers)
+	sec.GET("/usergroups/:id/members", m.IdFromPath("id", "GroupID"), h.GetUserGroupMembers)
 	sec.POST("/usergroups/:id/members", m.IdFromPath("id", "GroupID"), groupAdminCheck, h.AddUserGroupMembers)
 	sec.PATCH("/usergroups/:id/members/:uid", m.IdFromPath("id", "GroupID"), m.IdFromPath("uid", "UserID"), groupAdminCheck, h.UpdateUserGroupMemberRole)
 	sec.DELETE("/usergroups/:id/members/:uid", m.IdFromPath("id", "GroupID"), m.IdFromPath("uid", "UserID"), groupAdminCheck, h.RemoveUserGroupMember)

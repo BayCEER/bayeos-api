@@ -2,6 +2,7 @@ package handler
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -42,6 +43,8 @@ func containsGroupID(groups []model.UserGroup, id int32) bool {
 func TestUserGroupCRUD(t *testing.T) {
 	rootToken, err := SignIn("root", "bayeos")
 	require.NoError(t, err)
+	root, err := CurrentUser(rootToken)
+	require.NoError(t, err)
 
 	req, err := NewJWTRequest("POST", "/bayeos-api/usergroups", model.UserGroupCreate{DisplayName: "TestGroup"}, rootToken)
 	require.NoError(t, err)
@@ -66,7 +69,8 @@ func TestUserGroupCRUD(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, created.ID, got.ID)
 	require.Equal(t, "TestGroup", got.DisplayName)
-	require.Empty(t, got.Members)
+	require.Len(t, got.Members, 1)
+	require.Equal(t, model.GROUP_MEMBER_ROLE_ADMIN, groupMemberRole(got.Members, root.ID))
 
 	req, err = NewJWTReaderRequest("PATCH", fmt.Sprintf("/bayeos-api/usergroups/%d", created.ID),
 		bytes.NewBuffer([]byte(`{"display_name":"RenamedGroup"}`)), rootToken)
@@ -122,7 +126,8 @@ func TestUserGroupCRUD(t *testing.T) {
 	var members []model.GroupMember
 	err = json.Unmarshal(w.Body.Bytes(), &members)
 	require.NoError(t, err)
-	require.ElementsMatch(t, []int32{u1.ID, u2.ID}, groupMemberIDs(members))
+	require.ElementsMatch(t, []int32{root.ID, u1.ID, u2.ID}, groupMemberIDs(members))
+	require.Equal(t, model.GROUP_MEMBER_ROLE_ADMIN, groupMemberRole(members, root.ID))
 	require.Equal(t, model.GROUP_MEMBER_ROLE_MEMBER, groupMemberRole(members, u1.ID))
 	require.Equal(t, model.GROUP_MEMBER_ROLE_ADMIN, groupMemberRole(members, u2.ID))
 
@@ -133,7 +138,7 @@ func TestUserGroupCRUD(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	err = json.Unmarshal(w.Body.Bytes(), &got)
 	require.NoError(t, err)
-	require.Len(t, got.Members, 2)
+	require.Len(t, got.Members, 3)
 
 	req, err = NewJWTRequest("DELETE", fmt.Sprintf("/bayeos-api/usergroups/%d/members/%d", created.ID, u1.ID), nil, rootToken)
 	require.NoError(t, err)
@@ -166,19 +171,167 @@ func TestUserGroupCRUD(t *testing.T) {
 }
 
 func TestUserGroupsListForNonSuper(t *testing.T) {
+	rootToken, err := SignIn("root", "bayeos")
+	require.NoError(t, err)
+
+	req, err := NewJWTRequest("POST", "/bayeos-api/usergroups", model.UserGroupCreate{DisplayName: "VisibleToAllGroup"}, rootToken)
+	require.NoError(t, err)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusCreated, w.Code)
+	var group model.UserGroup
+	err = json.Unmarshal(w.Body.Bytes(), &group)
+	require.NoError(t, err)
+
 	userToken, err := SignUp("nonadmin", "secretpassword")
 	require.NoError(t, err)
 
-	req, err := NewJWTRequest("GET", "/bayeos-api/usergroups", nil, userToken)
+	req, err = NewJWTRequest("GET", "/bayeos-api/usergroups", nil, userToken)
 	require.NoError(t, err)
-	w := httptest.NewRecorder()
+	w = httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code)
 
 	var page model.Page[model.UserGroup]
 	err = json.Unmarshal(w.Body.Bytes(), &page)
 	require.NoError(t, err)
-	require.Empty(t, page.Hits)
+	require.True(t, containsGroupID(page.Hits, group.ID))
+}
+
+func TestUserGroupCreateByNonSuperAndAdminManageGroup(t *testing.T) {
+	creatorToken, err := SignUp("creator", "secretpassword")
+	require.NoError(t, err)
+	creator, err := CurrentUser(creatorToken)
+	require.NoError(t, err)
+	memberToken, err := SignUp("groupmember", "secretpassword")
+	require.NoError(t, err)
+	member, err := CurrentUser(memberToken)
+	require.NoError(t, err)
+	outsiderToken, err := SignUp("groupoutsider", "secretpassword")
+	require.NoError(t, err)
+
+	req, err := NewJWTRequest("POST", "/bayeos-api/usergroups", model.UserGroupCreate{DisplayName: "CreatorGroup"}, creatorToken)
+	require.NoError(t, err)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusCreated, w.Code)
+	var group model.UserGroup
+	err = json.Unmarshal(w.Body.Bytes(), &group)
+	require.NoError(t, err)
+
+	req, err = NewJWTRequest("GET", fmt.Sprintf("/bayeos-api/usergroups/%d/members", group.ID), nil, creatorToken)
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+	var members []model.GroupMember
+	err = json.Unmarshal(w.Body.Bytes(), &members)
+	require.NoError(t, err)
+	require.ElementsMatch(t, []int32{creator.ID}, groupMemberIDs(members))
+	require.Equal(t, model.GROUP_MEMBER_ROLE_ADMIN, groupMemberRole(members, creator.ID))
+
+	req, err = NewJWTRequest("GET", fmt.Sprintf("/bayeos-api/usergroups/%d", group.ID), nil, outsiderToken)
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	req, err = NewJWTRequest("GET", fmt.Sprintf("/bayeos-api/usergroups/%d/members", group.ID), nil, outsiderToken)
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	req, err = NewJWTRequest("GET", "/bayeos-api/usergroups", nil, creatorToken)
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+	var page model.Page[model.UserGroup]
+	err = json.Unmarshal(w.Body.Bytes(), &page)
+	require.NoError(t, err)
+	require.True(t, containsGroupID(page.Hits, group.ID))
+
+	req, err = NewJWTRequest("POST", fmt.Sprintf("/bayeos-api/usergroups/%d/members", group.ID),
+		model.UserGroupMembersRequest{Members: []model.GroupMemberTarget{
+			{UserID: member.ID, Role: model.GROUP_MEMBER_ROLE_MEMBER},
+		}}, creatorToken)
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusCreated, w.Code)
+
+	req, err = NewJWTReaderRequest("PATCH", fmt.Sprintf("/bayeos-api/usergroups/%d", group.ID),
+		bytes.NewBuffer([]byte(`{"display_name":"RenamedByMember"}`)), memberToken)
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusForbidden, w.Code)
+
+	req, err = NewJWTRequest("DELETE", fmt.Sprintf("/bayeos-api/usergroups/%d", group.ID), nil, memberToken)
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusForbidden, w.Code)
+
+	req, err = NewJWTReaderRequest("PATCH", fmt.Sprintf("/bayeos-api/usergroups/%d", group.ID),
+		bytes.NewBuffer([]byte(`{"display_name":"RenamedByCreator"}`)), creatorToken)
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	req, err = NewJWTRequest("GET", fmt.Sprintf("/bayeos-api/usergroups/%d", group.ID), nil, creatorToken)
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+	var got model.UserGroup
+	err = json.Unmarshal(w.Body.Bytes(), &got)
+	require.NoError(t, err)
+	require.Equal(t, "RenamedByCreator", got.DisplayName)
+
+	for _, token := range []string{outsiderToken, memberToken} {
+		req, err = NewJWTRequest("DELETE", fmt.Sprintf("/bayeos-api/usergroups/%d", group.ID), nil, token)
+		require.NoError(t, err)
+		w = httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		require.Equal(t, http.StatusForbidden, w.Code)
+	}
+
+	req, err = NewJWTRequest("DELETE", fmt.Sprintf("/bayeos-api/usergroups/%d", group.ID), nil, creatorToken)
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	req, err = NewJWTRequest("GET", fmt.Sprintf("/bayeos-api/usergroups/%d", group.ID), nil, creatorToken)
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusNotFound, w.Code)
+}
+
+func TestSystemGroupCannotBeModified(t *testing.T) {
+	rootToken, err := SignIn("root", "bayeos")
+	require.NoError(t, err)
+
+	g := model.UserGroup{DisplayName: "ProtectedSystemGroup", SysGroup: true}
+	require.NoError(t, sqlRepo.CreateUserGroup(context.Background(), &g))
+	require.NotZero(t, g.ID)
+
+	req, err := NewJWTReaderRequest("PATCH", fmt.Sprintf("/bayeos-api/usergroups/%d", g.ID),
+		bytes.NewBuffer([]byte(`{"display_name":"Changed"}`)), rootToken)
+	require.NoError(t, err)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusForbidden, w.Code)
+
+	req, err = NewJWTRequest("DELETE", fmt.Sprintf("/bayeos-api/usergroups/%d", g.ID), nil, rootToken)
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusForbidden, w.Code)
 }
 
 func TestUserGroupAdminRoles(t *testing.T) {
@@ -236,7 +389,7 @@ func TestUserGroupAdminRoles(t *testing.T) {
 	require.NoError(t, err)
 	w = httptest.NewRecorder()
 	router.ServeHTTP(w, req)
-	require.Equal(t, http.StatusForbidden, w.Code)
+	require.Equal(t, http.StatusOK, w.Code)
 
 	req, err = NewJWTRequest("GET", "/bayeos-api/usergroups", nil, adminToken)
 	require.NoError(t, err)
@@ -256,7 +409,7 @@ func TestUserGroupAdminRoles(t *testing.T) {
 	var outsiderPage model.Page[model.UserGroup]
 	err = json.Unmarshal(w.Body.Bytes(), &outsiderPage)
 	require.NoError(t, err)
-	require.False(t, containsGroupID(outsiderPage.Hits, group.ID))
+	require.True(t, containsGroupID(outsiderPage.Hits, group.ID))
 
 	req, err = NewJWTRequest("POST", fmt.Sprintf("/bayeos-api/usergroups/%d/members", group.ID),
 		model.UserGroupMembersRequest{Members: []model.GroupMemberTarget{{UserID: member.ID, Role: model.GROUP_MEMBER_ROLE_MEMBER}}}, memberToken)

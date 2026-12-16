@@ -2,7 +2,7 @@ get:
   summary: Get user groups
   tags:
     - "UserGroups"
-  description: "Get user groups, optionally filtered by ids or display name pattern. Super users see all groups; other users see only groups they belong to."
+  description: "Get user groups, optionally filtered by ids or display name pattern. Any authenticated user can read all groups."
   security:
     - JWTAuth: []
   parameters:
@@ -64,7 +64,7 @@ get:
 
 post:
   summary: Create a new user group
-  description: Create a new user group. Super users only.
+  description: Create a new user group. Any authenticated user may create one and is added as an admin of the new group.
   tags:
     - "UserGroups"
   security:

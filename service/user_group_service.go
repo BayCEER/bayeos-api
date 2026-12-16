@@ -11,12 +11,13 @@ import (
 
 var ErrGroupMemberSelfChange = errors.New("group admins cannot change their own membership")
 var ErrGroupLastAdmin = errors.New("a group must keep at least one admin")
+var ErrSystemGroupProtected = errors.New("system groups cannot be modified")
 
 type UserGroupService interface {
 	GetUserGroup(ctx context.Context, id int32) (model.UserGroup, error)
 	GetUserGroups(ctx context.Context, ids []int32, memberUserID *int32) ([]model.UserGroup, error)
 	GetUserGroupsPage(ctx context.Context, pattern string, skip, limit int, memberUserID *int32) ([]model.UserGroup, int, error)
-	CreateUserGroup(ctx context.Context, u *model.UserGroup) error
+	CreateUserGroup(ctx context.Context, u *model.UserGroup, creatorID int32) error
 	UpdateUserGroup(ctx context.Context, id int32, fields *map[string]interface{}) error
 	DeleteUserGroup(ctx context.Context, id int32) error
 
@@ -98,11 +99,21 @@ func (s *userGroupService) GetUserGroupsPage(ctx context.Context, pattern string
 	return groups, total, nil
 }
 
-func (s *userGroupService) CreateUserGroup(ctx context.Context, ug *model.UserGroup) (err error) {
+func (s *userGroupService) CreateUserGroup(ctx context.Context, ug *model.UserGroup, creatorID int32) (err error) {
 	ctx, span := withServiceSpan(ctx, "user_groups.create")
 	defer func() { endServiceSpan(span, err) }()
 
-	if err = s.sqlRepo.CreateUserGroup(ctx, ug); err != nil {
+	// Group creation and the creator's admin membership must succeed together;
+	// otherwise a group could be left with nobody able to manage it.
+	if err = s.sqlRepo.Do(ctx, func(tx repository.SqlRepo) error {
+		if err := tx.CreateUserGroup(ctx, ug); err != nil {
+			return err
+		}
+		return tx.CreateUserGroupMembers(ctx, ug.ID, []model.GroupMemberTarget{{
+			UserID: creatorID,
+			Role:   model.GROUP_MEMBER_ROLE_ADMIN,
+		}})
+	}); err != nil {
 		return fmt.Errorf("failed to create user group: %w", err)
 	}
 	return nil
@@ -112,6 +123,14 @@ func (s *userGroupService) UpdateUserGroup(ctx context.Context, id int32, fields
 	ctx, span := withServiceSpan(ctx, "user_groups.update")
 	defer func() { endServiceSpan(span, err) }()
 	setNodeID(span, id)
+
+	g, err := s.sqlRepo.FindUserGroupByID(ctx, id)
+	if err != nil {
+		return fmt.Errorf("user group with id %d not found: %w", id, err)
+	}
+	if g.SysGroup {
+		return ErrSystemGroupProtected
+	}
 
 	if err = s.sqlRepo.Do(ctx, func(repo repository.SqlRepo) error {
 		for k, v := range *fields {
@@ -130,6 +149,14 @@ func (s *userGroupService) DeleteUserGroup(ctx context.Context, id int32) (err e
 	ctx, span := withServiceSpan(ctx, "user_groups.delete")
 	defer func() { endServiceSpan(span, err) }()
 	setNodeID(span, id)
+
+	g, err := s.sqlRepo.FindUserGroupByID(ctx, id)
+	if err != nil {
+		return fmt.Errorf("user group with id %d not found: %w", id, err)
+	}
+	if g.SysGroup {
+		return ErrSystemGroupProtected
+	}
 
 	if err = s.sqlRepo.DeleteUserGroupByID(ctx, id); err != nil {
 		return fmt.Errorf("failed to delete user group: %w", err)

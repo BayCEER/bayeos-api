@@ -7,7 +7,7 @@ parameters:
       format: int32
 get:
   summary: Get a user group
-  description: Super users or members of the group.
+  description: Any authenticated user.
   tags:
     - UserGroups
   security:
@@ -29,7 +29,7 @@ patch:
     - UserGroups
   security:
     - JWTAuth: []
-  description: Partial update, only send the fields to change; omitted fields are left unchanged. Super users only.
+  description: Partial update, only send the fields to change; omitted fields are left unchanged. Super users or admins of the group. System groups cannot be modified.
   requestBody:
     content:
       application/json:
@@ -42,7 +42,7 @@ patch:
       $ref: ../components/GenericError.yaml#/GenericError
 delete:
   summary: Delete a user group
-  description: Super users only. System groups cannot be deleted.
+  description: Super users or admins of the group. System groups cannot be deleted.
   tags:
     - UserGroups
   security:

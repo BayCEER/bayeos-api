@@ -7,7 +7,7 @@ parameters:
       format: int32
 get:
   summary: List members of a user group
-  description: Returns all members with their group role. Super users or members of the group.
+  description: Returns all members with their group role. Any authenticated user.
   tags:
     - UserGroups
   security:

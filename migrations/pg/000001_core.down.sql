@@ -1,5 +1,7 @@
 drop table if exists "node_privilege";
 drop table if exists "node_token";
+drop table if exists "user_favorite";
+
 drop table if exists "user_images";
 drop table if exists "user_group_images";
 drop table if exists "user_chart_series";

@@ -13,6 +13,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// maxTimeseriesDataIDs caps the number of ids accepted by GET /timeseries/data.
+const maxTimeseriesDataIDs = 100
+
 func (h *Handler) CreateTimeseries(c *gin.Context) {
 	access, ok := mw.NodeAccessFromContext(c)
 	if !ok {
@@ -249,6 +252,10 @@ func (h *Handler) QueryTimeseriesDataBatch(c *gin.Context) {
 	q.IDs = ids
 	if len(q.IDs) == 0 {
 		mw.AbortWithBadRequestError(c, "at least one ids value is required")
+		return
+	}
+	if len(q.IDs) > maxTimeseriesDataIDs {
+		mw.AbortWithBadRequestError(c, fmt.Sprintf("at most %d ids are allowed", maxTimeseriesDataIDs))
 		return
 	}
 	statusFilter, err := queryStatusFilter(c)

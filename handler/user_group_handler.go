@@ -16,15 +16,9 @@ import (
 )
 
 func (h *Handler) GetUserGroups(c *gin.Context) {
-	user, exists := mw.AuthUserFromContext(c)
-	if !exists {
+	if _, exists := mw.AuthUserFromContext(c); !exists {
 		mw.AbortWithUnauthorizedError(c, "Unauthenticated")
 		return
-	}
-	var memberUserID *int32
-	if !user.SuperUser {
-		id := user.ID
-		memberUserID = &id
 	}
 
 	ids, err := strings.ParseCSVToInt32(c.Query("ids"))
@@ -34,7 +28,7 @@ func (h *Handler) GetUserGroups(c *gin.Context) {
 	}
 
 	if len(ids) != 0 {
-		if groups, err := h.UserGroupService.GetUserGroups(c.Request.Context(), ids, memberUserID); err != nil {
+		if groups, err := h.UserGroupService.GetUserGroups(c.Request.Context(), ids, nil); err != nil {
 			mw.AbortWithInternalError(c, "Failed to get user groups")
 			return
 		} else {
@@ -55,7 +49,7 @@ func (h *Handler) GetUserGroups(c *gin.Context) {
 		return
 	}
 
-	if groups, total, err := h.UserGroupService.GetUserGroupsPage(c.Request.Context(), pattern, skip, limit, memberUserID); err != nil {
+	if groups, total, err := h.UserGroupService.GetUserGroupsPage(c.Request.Context(), pattern, skip, limit, nil); err != nil {
 		mw.AbortWithInternalError(c, "Failed to get user groups")
 	} else {
 		c.JSON(http.StatusOK, model.Page[model.UserGroup]{Total: total, Hits: groups})
@@ -63,13 +57,18 @@ func (h *Handler) GetUserGroups(c *gin.Context) {
 }
 
 func (h *Handler) CreateUserGroup(c *gin.Context) {
+	actor, exists := mw.AuthUserFromContext(c)
+	if !exists {
+		mw.AbortWithUnauthorizedError(c, "Unauthenticated")
+		return
+	}
 	var cre model.UserGroupCreate
 	if err := c.BindJSON(&cre); err != nil {
 		mw.AbortWithBadRequestError(c, "Invalid request body")
 		return
 	}
 	g := model.UserGroup{DisplayName: cre.DisplayName}
-	if err := h.UserGroupService.CreateUserGroup(c.Request.Context(), &g); err != nil {
+	if err := h.UserGroupService.CreateUserGroup(c.Request.Context(), &g, actor.ID); err != nil {
 		mw.AbortWithInternalError(c, "Failed to create user group")
 		return
 	}
@@ -114,7 +113,14 @@ func (h *Handler) UpdateUserGroup(c *gin.Context) {
 			return
 		}
 		if err := h.UserGroupService.UpdateUserGroup(c.Request.Context(), id, &fields); err != nil {
+			if errors.Is(err, service.ErrSystemGroupProtected) {
+				mw.AbortWithForbiddenError(c, err.Error())
+				return
+			}
 			if mw.AbortWithBadRequestIfReadOnlyField(c, err) {
+				return
+			}
+			if mw.AbortWithNotFoundIfNoRows(c, err, "UserGroup", "id", c.Param("id")) {
 				return
 			}
 			mw.AbortWithInternalError(c, "Failed to update user group")
@@ -130,6 +136,10 @@ func (h *Handler) DeleteUserGroup(c *gin.Context) {
 		return
 	} else {
 		if err := h.UserGroupService.DeleteUserGroup(c.Request.Context(), id); err != nil {
+			if errors.Is(err, service.ErrSystemGroupProtected) {
+				mw.AbortWithForbiddenError(c, err.Error())
+				return
+			}
 			if mw.AbortWithNotFoundIfNoRows(c, err, "UserGroup", "id", c.Param("id")) {
 				return
 			}
