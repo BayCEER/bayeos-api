@@ -30,6 +30,10 @@ post:
               type: string
               example: "bayeos"
               minLength: 5
+            create_home_node:
+              type: boolean
+              default: false
+              description: If true, create a new home folder for the user. If false, use the system users node (id=2).
   responses:
     "201":
       description: created
