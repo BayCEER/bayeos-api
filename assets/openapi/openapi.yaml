@@ -67,8 +67,6 @@ paths:
     $ref: paths/usergroups.yaml
   /usergroups/{id}:
     $ref: paths/usergroups_{id}.yaml
-  /usergroups/{id}/image:
-    $ref: paths/usergroups_{id}_image.yaml
   /usergroups/{id}/members:
     $ref: paths/usergroups_{id}_members.yaml
   /usergroups/{id}/members/{uid}:

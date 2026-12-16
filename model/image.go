@@ -10,8 +10,7 @@ type Image struct {
 }
 
 // AllImages contains every image readable by an authenticated user, keyed by
-// the owning user or user group id.
+// the owning user id.
 type AllImages struct {
-	Users  map[int32]Image `json:"users"`
-	Groups map[int32]Image `json:"groups"`
+	Users map[int32]Image `json:"users"`
 }

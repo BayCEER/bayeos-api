@@ -1,15 +1,9 @@
 type: object
 required:
   - users
-  - groups
 properties:
   users:
     type: object
     description: User images keyed by user id
-    additionalProperties:
-      $ref: ./Image.yaml
-  groups:
-    type: object
-    description: User group images keyed by group id
     additionalProperties:
       $ref: ./Image.yaml

@@ -3,8 +3,8 @@ get:
   tags:
     - Images
   description: >
-    Returns every user image and user group image as base64-encoded data.
-    Available to any authenticated user. Users and groups without an image
+    Returns every user image as base64-encoded data.
+    Available to any authenticated user. Users without an image
     are absent from the response.
   security:
     - JWTAuth: []

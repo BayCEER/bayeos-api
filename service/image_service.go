@@ -26,8 +26,7 @@ func (s *imageService) GetAllImages(ctx context.Context) (images model.AllImages
 	defer func() { endServiceSpan(span, err) }()
 
 	images = model.AllImages{
-		Users:  map[int32]model.Image{},
-		Groups: map[int32]model.Image{},
+		Users: map[int32]model.Image{},
 	}
 
 	userRows, err := s.sqlRepo.FindAllUserImages(ctx)
@@ -37,18 +36,6 @@ func (s *imageService) GetAllImages(ctx context.Context) (images model.AllImages
 	for _, row := range userRows {
 		images.Users[row.UserID] = model.Image{
 			ID:       row.UserID,
-			MimeType: row.MimeType,
-			Data:     base64.StdEncoding.EncodeToString(row.ImageData),
-		}
-	}
-
-	groupRows, err := s.sqlRepo.FindAllUserGroupImages(ctx)
-	if err != nil {
-		return images, fmt.Errorf("failed to load user group images: %w", err)
-	}
-	for _, row := range groupRows {
-		images.Groups[row.GroupID] = model.Image{
-			ID:       row.GroupID,
 			MimeType: row.MimeType,
 			Data:     base64.StdEncoding.EncodeToString(row.ImageData),
 		}

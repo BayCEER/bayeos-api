@@ -28,8 +28,6 @@ type UserGroupService interface {
 	SetUserMemberships(ctx context.Context, userID int32, memberships []model.UserGroupMembership) error
 	GetGroupMemberRole(ctx context.Context, groupID int32, userID int32) (model.GroupMemberRole, error)
 
-	GetUserGroupImage(ctx context.Context, id int32) ([]byte, string, error)
-
 	GetUserGroupPrivileges(ctx context.Context, groupID int32) ([]model.NodePrivilege, error)
 }
 
@@ -314,14 +312,6 @@ func (s *userGroupService) GetGroupMemberRole(ctx context.Context, groupID int32
 		return role, fmt.Errorf("membership of user %d in group %d not found: %w", userID, groupID, err)
 	}
 	return role, nil
-}
-
-func (s *userGroupService) GetUserGroupImage(ctx context.Context, id int32) (data []byte, mimeType string, err error) {
-	ctx, span := withServiceSpan(ctx, "user_groups.get_image")
-	defer func() { endServiceSpan(span, err) }()
-	setNodeID(span, id)
-
-	return s.sqlRepo.FindUserGroupImageByID(ctx, id)
 }
 
 func (s *userGroupService) GetUserGroupPrivileges(ctx context.Context, groupID int32) (privs []model.NodePrivilege, err error) {

@@ -229,34 +229,3 @@ func (r *SqlRepo) DeleteUserGroupMember(ctx context.Context, groupID int32, user
 	endQuerySpan(span, err)
 	return err
 }
-
-func (r *SqlRepo) FindUserGroupImageByID(ctx context.Context, ID int32) ([]byte, string, error) {
-	var imageData []byte
-	var mimeType string
-	stmt := `SELECT image_data, mime_type FROM user_group_images WHERE group_id = $1`
-	c, span := withQuerySpan(ctx, stmt)
-	err := r.db.QueryRowContext(c, stmt, ID).Scan(&imageData, &mimeType)
-	endQuerySpan(span, err)
-	if err != nil {
-		return nil, "", err
-	}
-	return imageData, mimeType, nil
-}
-
-type UserGroupImageRow struct {
-	GroupID   int32  `db:"group_id"`
-	ImageData []byte `db:"image_data"`
-	MimeType  string `db:"mime_type"`
-}
-
-func (r *SqlRepo) FindAllUserGroupImages(ctx context.Context) ([]UserGroupImageRow, error) {
-	rows := []UserGroupImageRow{}
-	stmt := `SELECT group_id, image_data, mime_type FROM user_group_images ORDER BY group_id`
-	c, span := withQuerySpan(ctx, stmt)
-	err := r.db.SelectContext(c, &rows, stmt)
-	endQuerySpan(span, err)
-	if err != nil {
-		return nil, err
-	}
-	return rows, nil
-}

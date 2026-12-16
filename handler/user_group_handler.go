@@ -267,22 +267,6 @@ func (h *Handler) RemoveUserGroupMember(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Member removed"})
 }
 
-func (h *Handler) GetUserGroupImage(c *gin.Context) {
-	if id, err := strings.ParseStringToInt32(c.Param("id")); err != nil {
-		mw.AbortWithBadRequestError(c, "Invalid id parameter")
-		return
-	} else {
-		if imageData, mimeType, err := h.UserGroupService.GetUserGroupImage(c.Request.Context(), id); err != nil {
-			mw.AbortWithNotFoundError(c, "UserGroupImage", "id", c.Param("id"))
-			return
-		} else {
-			// Enable browser caching for user group images (1 day)
-			c.Header("Cache-Control", "public, max-age=86400")
-			c.Data(http.StatusOK, mimeType, imageData)
-		}
-	}
-}
-
 func (h *Handler) GetUserGroupPrivileges(c *gin.Context) {
 	if id, err := strings.ParseStringToInt32(c.Param("id")); err != nil {
 		mw.AbortWithBadRequestError(c, "Invalid id parameter")

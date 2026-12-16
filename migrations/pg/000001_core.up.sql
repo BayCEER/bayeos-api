@@ -57,13 +57,6 @@ CREATE TABLE user_images (
  mime_type TEXT NOT NULL DEFAULT 'image/jpeg'
 );
 
-CREATE TABLE user_group_images (
- id SERIAL PRIMARY KEY,
- group_id INTEGER NOT NULL,
- image_data BYTEA NOT NULL,
- mime_type TEXT NOT NULL DEFAULT 'image/jpeg'
-);
-
 CREATE TABLE user_chart (
  id SERIAL PRIMARY KEY,
  user_id INTEGER NOT NULL,
@@ -333,7 +326,6 @@ create index node_parent_id on node (parent_id);
 create index node_path_id on node using gin (((path).ids));
 
 CREATE UNIQUE INDEX uk_user_images_user_id ON user_images (user_id);
-CREATE UNIQUE INDEX uk_user_group_images_group_id ON user_group_images (group_id);
 
 CREATE INDEX user_favorite_user ON user_favorite(user_id, created_at DESC, id DESC);
 
@@ -383,11 +375,6 @@ ALTER TABLE user_group_member ADD CONSTRAINT fk_user_group_member_user
 
 ALTER TABLE user_images ADD CONSTRAINT fk_user_images_users
     FOREIGN KEY (user_id) REFERENCES "users" (id) MATCH SIMPLE
-    ON UPDATE CASCADE
-    ON DELETE CASCADE;
-
-ALTER TABLE user_group_images ADD CONSTRAINT fk_user_group_images_user_group
-    FOREIGN KEY (group_id) REFERENCES user_group (id) MATCH SIMPLE
     ON UPDATE CASCADE
     ON DELETE CASCADE;
 

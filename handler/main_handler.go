@@ -119,7 +119,6 @@ func NewMainHandler(c *Config) {
 	sec.POST("/usergroups", h.CreateUserGroup)
 
 	sec.GET("/usergroups/:id", m.IdFromPath("id", "GroupID"), h.GetUserGroup)
-	sec.GET("/usergroups/:id/image", m.IdFromPath("id", "GroupID"), h.GetUserGroupImage)
 	sec.PATCH("/usergroups/:id", m.IdFromPath("id", "GroupID"), groupAdminCheck, h.UpdateUserGroup)
 	sec.DELETE("/usergroups/:id", m.IdFromPath("id", "GroupID"), groupAdminCheck, h.DeleteUserGroup)
 
